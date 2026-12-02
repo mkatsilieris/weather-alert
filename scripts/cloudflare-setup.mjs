@@ -88,7 +88,7 @@ if (!teamDomain) {
     fail('Could not read the Zero Trust team domain with this token: pass --team-domain <team>.cloudflareaccess.com');
   }
 }
-let app = (await cf('GET', `/accounts/${account}/access/apps`)).find((a) => a.domain === hostname);
+let app = (await cf('GET', `/accounts/${account}/access/apps`)).find((a) => a.domain === hostname || a.domain === `${hostname}/api`);
 if (app) step(`Access application "${app.name}" exists (${app.id})`);
 else {
   app = await cf('POST', `/accounts/${account}/access/apps`, {
