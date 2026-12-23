@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import type { LatLon } from '../lib/geo.js';
 import type { RainCell } from '../lib/approach.js';
 import type { ObservationProvider } from './provider.js';
+import { mmPerHour } from '../lib/units.js';
 import { chunk, fetchJson, mapLimit } from './http.js';
 
 /**
@@ -15,6 +16,8 @@ import { chunk, fetchJson, mapLimit } from './http.js';
 
 interface Current {
   time: number;
+  /** seconds the precipitation is summed over (900 = 15 minutes) */
+  interval: number;
   precipitation: number | null;
   wind_speed_10m: number | null;
   wind_direction_10m: number | null;
@@ -66,7 +69,7 @@ async function observeBatch(points: LatLon[]): Promise<RainCell[]> {
     return {
       lat: points[i].lat,
       lon: points[i].lon,
-      rate: Math.max(0, d.current.precipitation ?? 0),
+      rate: mmPerHour(d.current.precipitation, d.current.interval),
       steeringKmh: Math.round(steering.kmh * 10) / 10,
       steeringFromDeg: Math.round(steering.from),
     };

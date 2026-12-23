@@ -15,7 +15,9 @@ export function StatusCard({ data, onScan, busy }: Props) {
   // The ETA was counted from the moment of the evaluation; show what is left of it now.
   const arrival = ev.etaMin !== null ? new Date(new Date(status.evaluated_at).getTime() + ev.etaMin * 60_000) : null;
   const left = arrival ? Math.max(0, (arrival.getTime() - Date.now()) / 60_000) : null;
-  const first = ev.threats[0];
+  const look = ev.outlook;
+  const votes = look && look.votes > 0 ? ` Συμφωνούν ${look.votes} από ${look.models} μοντέλα.` : '';
+  const stations = status.detail.stations ?? [];
 
   let detail: string;
   switch (ev.status) {
@@ -24,15 +26,15 @@ export function StatusCard({ data, onScan, busy }: Props) {
       break;
     case 'approaching':
       detail =
-        left !== null && left <= 3
-          ? `Από ${ev.fromName}, ${km(ev.distanceKm ?? 0)} μακριά, φτάνει από στιγμή σε στιγμή.`
-          : `Σε ~${minutes(left ?? 0)} (${timeShort(arrival!)}) από ${ev.fromName}: ${km(ev.distanceKm ?? 0)} μακριά, κινείται με ${Math.round(first?.speedKmh ?? 0)} km/h.`;
+        (left === null || left <= 3
+          ? 'Αναμένεται βροχή μέσα στην ώρα.'
+          : `Αναμένεται βροχή μετά τις ${timeShort(arrival!)} (σε ~${minutes(left)}).`) + votes;
       break;
     case 'forecast':
-      detail = `Η πρόγνωση δείχνει βροχή γύρω στις ${timeShort(arrival!)} (σε ~${minutes(left ?? 0)}). Δεν κινείται κάποιο κύτταρο βροχής προς εσάς.`;
+      detail = `${look?.votes === 1 ? 'Ένα μόνο μοντέλο δείχνει' : 'Λίγα μοντέλα δείχνουν'} βροχή${arrival && (left ?? 0) > 3 ? ` μετά τις ${timeShort(arrival)}` : ' μέσα στην ώρα'}. Δεν αρκεί για προειδοποίηση.`;
       break;
     case 'nearby':
-      detail = `Πλησιέστερη βροχή ${km(ev.distanceKm ?? 0)} ${ev.fromName}, δεν κατευθύνεται προς εσάς. ${ev.rainCells} σημεί${ev.rainCells === 1 ? 'ο' : 'α'} με βροχή στην περιοχή.`;
+      detail = `Πλησιέστερη βροχή ${km(ev.distanceKm ?? 0)} ${ev.fromName}, δεν αναμένεται να φτάσει σε εσάς. ${ev.rainCells} σημεί${ev.rainCells === 1 ? 'ο' : 'α'} με βροχή στην περιοχή.`;
       break;
     default:
       detail = `Καμία βροχή σε ακτίνα ${Math.round(scan_config.radius_km)} km γύρω από το κέντρο της σάρωσης.`;
@@ -51,8 +53,14 @@ export function StatusCard({ data, onScan, busy }: Props) {
       </div>
       <div className="status-meta muted small">
         <span>📍 {settings.home_name}</span>
+        {stations.slice(0, 2).map((s) => (
+          <span key={s.id}>
+            {s.raining ? '🌧️' : '⛅'} Σταθμός {s.name} ({km(s.distanceKm)}): {s.raining ? 'βροχή' : 'χωρίς βροχή'}, {relative(s.observedAt)}
+          </span>
+        ))}
+        <span>Έλεγχος {relative(status.evaluated_at)}</span>
         <span>
-          Σάρωση {scan ? relative(scan.scanned_at) : '—'}
+          Χάρτης {scan ? relative(scan.scanned_at) : '—'}
           {next_scan_at ? `, επόμενη ${relative(next_scan_at)}` : ''}
         </span>
       </div>

@@ -8,6 +8,7 @@ import { haversineKm } from '../lib/geo.js';
 import { mailConfigured } from '../mail.js';
 import { fetchJson } from '../weather/http.js';
 import { loadSettings, type Settings } from '../settings.js';
+import { closeEpisode } from '../alerts.js';
 import { evaluateUser, latestScan, scanSoon } from '../scanner.js';
 
 /** The place a person watches and how they want to be told. */
@@ -72,6 +73,9 @@ settingsRouter.put('/', async (req, res) => {
   );
   req.log.info({ user: req.user.id, home: next.home_name, radius: next.alert_radius_km, horizon: next.horizon_min }, 'settings saved');
 
+  const moved = haversineKm({ lat: current.home_lat, lon: current.home_lon }, { lat: next.home_lat, lon: next.home_lon });
+  if (moved > 5) await closeEpisode(req.user.id); // that rain was coming to the old place
+
   // The new place is judged against the latest scan right away (a failure here is not the person's problem).
   try {
     await evaluateUser(req.user.id, await latestScan(), { notify: true });
@@ -79,7 +83,6 @@ settingsRouter.put('/', async (req, res) => {
     req.log.warn({ err, user: req.user.id }, 'could not re-evaluate after settings change');
   }
   // The grid is dense around the homes, so a home that moved gets a fresh scan (in the background).
-  const moved = haversineKm({ lat: current.home_lat, lon: current.home_lon }, { lat: next.home_lat, lon: next.home_lon });
   if (moved > 5) {
     scanSoon('manual')
       .then((started) => req.log.info({ user: req.user.id, movedKm: Math.round(moved), started }, 'home moved, rescan'))

@@ -180,12 +180,12 @@ export default function Settings() {
         <section className="card stack">
           <h2>Πότε μετράει ως «έρχεται»</h2>
           <Field
-            label={`Ακτίνα ειδοποίησης: ${form.alert_radius_km} km`}
-            hint="Βροχή που θα περάσει τόσο κοντά στην τοποθεσία σας θεωρείται ότι έρχεται προς εσάς."
+            label={`Ακτίνα στον χάρτη: ${form.alert_radius_km} km`}
+            hint="Βροχή που θα περνούσε τόσο κοντά σημειώνεται «προς εσάς» στον χάρτη. Δεν επηρεάζει τις ειδοποιήσεις."
           >
             <input type="range" min={1} max={50} step={1} value={form.alert_radius_km} onChange={(e) => patch({ alert_radius_km: Number(e.target.value) })} />
           </Field>
-          <Field label="Πόσο νωρίτερα" hint="Ειδοποίηση όταν η βροχή θα φτάσει μέσα σε αυτό το διάστημα.">
+          <Field label="Πόσο νωρίτερα" hint="Ειδοποίηση όταν τα μοντέλα συμφωνούν ότι θα βρέξει μέσα σε αυτό το διάστημα.">
             <select value={form.horizon_min} onChange={(e) => patch({ horizon_min: Number(e.target.value) })}>
               {HORIZONS.map((m) => (
                 <option key={m} value={m}>
@@ -246,14 +246,14 @@ export default function Settings() {
             onChange={(v) => patch({ notify_email: v })}
           />
           <Toggle
-            label="Και όταν μόνο η πρόγνωση δείχνει βροχή"
-            hint="Χωρίς κύτταρο βροχής που να έρχεται, μόνο με βάση το μοντέλο. Περισσότερες ειδοποιήσεις, λιγότερο σίγουρες."
+            label="Και όταν μόνο ένα μοντέλο δείχνει βροχή"
+            hint="Χάνονται λιγότερες βροχές, αλλά με αρκετά περισσότερους ψευδείς συναγερμούς."
             checked={form.notify_forecast}
             onChange={(v) => patch({ notify_forecast: v })}
           />
           <Toggle label="Ενημέρωση όταν η βροχή απομακρυνθεί" checked={form.notify_clear} onChange={(v) => patch({ notify_clear: v })} />
           <div className="grid-2">
-            <Field label="Ησυχία από" hint="Καμία ειδοποίηση μέσα σε αυτές τις ώρες.">
+            <Field label="Ησυχία από" hint="Ό,τι ισχύει ακόμη όταν τελειώσουν, στέλνεται τότε.">
               <select value={form.quiet_from ?? ''} onChange={(e) => patch({ quiet_from: e.target.value === '' ? null : Number(e.target.value) })}>
                 <option value="">— ποτέ —</option>
                 {HOURS.map((h) => (

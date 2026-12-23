@@ -1,3 +1,4 @@
+import type { Outlook } from './outlook.js';
 import { bearingDeg, compassName, toLocalKm, type LatLon } from './geo.js';
 
 /** One grid point of a scan: how hard it rains there and which way the rain is being carried. */
@@ -51,20 +52,25 @@ export type RainStatus = 'raining' | 'approaching' | 'forecast' | 'nearby' | 'cl
 export interface HomeNow {
   /** precipitation at home right now, mm/h */
   rateNow: number;
-  /** minutes until the model expects rain at home, null when none is expected */
+  /** minutes until the single point forecast expects rain at home, null when none is expected */
   forecastEtaMin: number | null;
+  /** what several models say together; null when they could not be read */
+  outlook?: Outlook | null;
+  /** a weather station next to home reports rain */
+  stationRain?: boolean;
 }
 
 export interface Evaluation {
   status: RainStatus;
-  /** minutes until the first approaching cell arrives (0 = it is already inside the alert radius) */
+  /** minutes until rain is expected at home (0 = within this hour) */
   etaMin: number | null;
-  /** distance and direction of the most relevant cell */
+  /** distance and direction of the nearest rain */
   distanceKm: number | null;
   fromDeg: number | null;
   fromName: string | null;
   rateNow: number;
   forecastEtaMin: number | null;
+  outlook: Outlook | null;
   rainCells: number;
   maxRate: number;
   /** every raining cell, approaching ones first (soonest first), then the rest by distance */
@@ -130,7 +136,16 @@ function covers(cell: RainCell, home: LatLon, opts: ApproachOptions): boolean {
   return Math.abs(p.x) <= half && Math.abs(p.y) <= half;
 }
 
-/** Combines the raining grid cells and the home point forecast into one status for a person. */
+/**
+ * One status for a person. Whether rain comes is decided by the models at home (or by a station
+ * that sees it), never by the cells alone: a cell pushed along a straight line with the wind is a
+ * rougher forecast from the same data. The cells describe the rain around, and draw the map.
+ *
+ *   raining      a station next to home reports it, or it rains there now and the models agree
+ *   approaching  enough models expect rain within the horizon
+ *   forecast     only some do
+ *   nearby       it rains in the area, but no model expects it here
+ */
 export function evaluate(
   cells: RainCell[],
   home: LatLon,
@@ -145,23 +160,24 @@ export function evaluate(
       if (x.approaching) return (x.etaMin ?? 0) - (y.etaMin ?? 0) || x.distanceKm - y.distanceKm;
       return x.distanceKm - y.distanceKm;
     });
-  const approaching = threats.filter((t) => t.approaching);
 
   // Rain at home: what the point forecast says now, or the grid cell that covers home.
   const onTop = raining.filter((c) => covers(c, home, opts)).reduce<RainCell | null>((m, c) => (!m || c.rate > m.rate ? c : m), null);
   const rateNow = Math.max(homeNow?.rateNow ?? 0, onTop?.rate ?? 0);
   const forecastEtaMin = homeNow?.forecastEtaMin ?? null;
 
+  const look = homeNow?.outlook ?? null;
+  const single = forecastEtaMin !== null && forecastEtaMin <= opts.horizonMin;
+
   let status: RainStatus;
-  if (rateNow >= opts.minRate) status = 'raining';
-  else if (approaching.length > 0) status = 'approaching';
-  else if (forecastEtaMin !== null && forecastEtaMin <= opts.horizonMin) status = 'forecast';
+  if (homeNow?.stationRain || (rateNow >= opts.minRate && (look === null || look.now))) status = 'raining';
+  else if (look ? look.level === 'likely' : single) status = 'approaching';
+  else if (look?.level === 'possible') status = 'forecast';
   else if (raining.length > 0) status = 'nearby';
   else status = 'clear';
 
-  const first = approaching[0] ?? threats[0] ?? null;
-  const etaMin =
-    status === 'raining' ? 0 : status === 'approaching' ? (first?.etaMin ?? null) : status === 'forecast' ? forecastEtaMin : null;
+  const first = threats.reduce<Threat | null>((m, t) => (!m || t.distanceKm < m.distanceKm ? t : m), null); // the nearest rain
+  const etaMin = status === 'raining' ? 0 : status === 'approaching' || status === 'forecast' ? (look ? look.etaMin : forecastEtaMin) : null;
   return {
     status,
     etaMin,
@@ -170,6 +186,7 @@ export function evaluate(
     fromName: first?.bearingName ?? null,
     rateNow,
     forecastEtaMin,
+    outlook: look,
     rainCells: raining.length,
     maxRate: raining.reduce((m, c) => Math.max(m, c.rate), 0),
     threats,

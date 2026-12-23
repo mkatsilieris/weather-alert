@@ -77,7 +77,7 @@ export default function Dashboard() {
         </WarnBox>
       )}
       {status.detail.forecast_error && (
-        <WarnBox>Η πρόγνωση για το σημείο σας δεν ήταν διαθέσιμη, η εκτίμηση βασίζεται μόνο στο πλέγμα.</WarnBox>
+        <WarnBox>Τα μοντέλα πρόγνωσης δεν ήταν διαθέσιμα στον τελευταίο έλεγχο, η εκτίμηση είναι λιγότερο σίγουρη.</WarnBox>
       )}
       {settings.notify_push && push === 'off' && (
         <InfoBox>
@@ -112,6 +112,7 @@ export default function Dashboard() {
 
       <section className="card stack">
         <h2>Κύτταρα βροχής</h2>
+        <p className="muted small">Πού βρέχει τώρα και προς τα πού φυσά. Είναι ενημερωτικό: η προειδοποίηση βγαίνει από τη συμφωνία των μοντέλων.</p>
         {threats.length === 0 ? (
           <p className="muted small">Κανένα σημείο με βροχή πάνω από {scan_config.min_rate} mm/h στην περιοχή σάρωσης.</p>
         ) : (
@@ -126,12 +127,12 @@ export default function Dashboard() {
                     κινείται προς {compassName(t.headingDeg)} με {Math.round(t.speedKmh)} km/h
                     {t.etaMin !== null
                       ? t.approaching
-                        ? `, φτάνει σε ~${minutes(t.etaMin)}`
+                        ? `, προς εσάς, ~${minutes(t.etaMin)}`
                         : `, θα έφτανε σε ${minutes(t.etaMin)}`
                       : `, δεν έρχεται (πλησιέστερα ${km(t.closestKm)})`}
                   </div>
                 </div>
-                {t.approaching && <span className="chip warn">έρχεται</span>}
+                {t.approaching && <span className="chip warn">προς εσάς</span>}
               </li>
             ))}
           </ul>

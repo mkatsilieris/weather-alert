@@ -5,15 +5,22 @@ import type { Alert, ScanSummary } from '../types';
 import { AlertItem } from '../components/AlertItem';
 import { Empty, ErrorBox, Spinner } from '../components/ui';
 
+interface Score {
+  rained: number;
+  dry: number;
+}
+
 export default function History() {
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
+  const [score, setScore] = useState<Score | null>(null);
   const [scans, setScans] = useState<ScanSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([api<{ alerts: Alert[] }>('/alerts?limit=100'), api<{ scans: ScanSummary[] }>('/scans?limit=48')])
+    Promise.all([api<{ alerts: Alert[]; score?: Score }>('/alerts?limit=100'), api<{ scans: ScanSummary[] }>('/scans?limit=48')])
       .then(([a, s]) => {
         setAlerts(a.alerts);
+        setScore(a.score ?? null);
         setScans(s.scans);
       })
       .catch((err) => setError(errorMessage(err)));
@@ -27,6 +34,12 @@ export default function History() {
       <h1>Ιστορικό</h1>
       <section className="card stack">
         <h2>Ειδοποιήσεις</h2>
+        {score && score.rained + score.dry > 0 && (
+          <p className="small">
+            Επιβεβαιώθηκαν <strong>{score.rained} από {score.rained + score.dry}</strong> προειδοποιήσεις των τελευταίων 90 ημερών.{' '}
+            <span className="muted">Κρίνεται από τους σταθμούς των αεροδρομίων ως 30 km από εσάς, άρα είναι ένδειξη, όχι ακριβής μέτρηση.</span>
+          </p>
+        )}
         {alerts.length === 0 ? (
           <Empty title="Καμία ειδοποίηση ακόμη">
             <p className="small">Θα εμφανιστούν εδώ μόλις η βροχή πλησιάσει την τοποθεσία σας.</p>

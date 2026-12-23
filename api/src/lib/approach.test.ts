@@ -53,20 +53,33 @@ test('beyond the horizon it is not "approaching"', () => {
   assert.equal(t.approaching, false);
 });
 
-test('evaluate: status ladder', () => {
-  assert.equal(evaluate([], home, opts).status, 'clear');
-  assert.equal(evaluate([cell(40, 0, 270)], home, opts).status, 'nearby');
-  const appr = evaluate([cell(40, 0, 270), cell(-40, 0, 270)], home, opts);
-  assert.equal(appr.status, 'approaching');
-  assert.equal(appr.fromName, 'Δ');
-  assert.ok(appr.etaMin !== null && Math.abs(appr.etaMin - 45) < 1);
-  assert.equal(appr.threats[0].approaching, true);
-  assert.equal(appr.rainCells, 2);
-  assert.equal(evaluate([cell(40, 0, 270)], home, opts, { rateNow: 0, forecastEtaMin: 30 }).status, 'forecast');
-  assert.equal(evaluate([cell(40, 0, 270)], home, opts, { rateNow: 0, forecastEtaMin: 300 }).status, 'nearby');
-  const rain = evaluate([cell(-40, 0, 270)], home, opts, { rateNow: 1.5, forecastEtaMin: 0 });
-  assert.equal(rain.status, 'raining');
-  assert.equal(rain.etaMin, 0);
+const look = (level: 'likely' | 'possible' | 'none', etaMin: number | null, now = false) => ({
+  level, etaMin, votes: 2, models: 5, peakMm: 1, now, strongNow: false,
+});
+
+test('evaluate: the models at home decide, not the cells', () => {
+  const coming = [cell(-40, 0, 270), cell(30, 0, 270)];
+  const status = (l: ReturnType<typeof look>, rateNow = 0) => evaluate(coming, home, opts, { rateNow, forecastEtaMin: null, outlook: l });
+  assert.equal(evaluate([], home, opts, { rateNow: 0, forecastEtaMin: null, outlook: look('none', null) }).status, 'clear');
+  assert.equal(status(look('none', null)).status, 'nearby'); // a cell heads here, no model believes it
+  assert.equal(status(look('possible', 60)).status, 'forecast');
+  const likely = status(look('likely', 40));
+  assert.deepEqual([likely.status, likely.etaMin], ['approaching', 40]);
+  // the nearest rain is described, and the cells heading here still come first in the list
+  assert.equal(likely.fromName, 'Α');
+  assert.equal(likely.threats[0].approaching, true);
+  assert.equal(status(look('likely', 0, true), 1.5).status, 'raining');
+  assert.equal(status(look('none', null), 1.5).status, 'nearby'); // one model alone says it rains now
+});
+
+test('evaluate: a station next to home that sees rain settles it', () => {
+  assert.equal(evaluate([], home, opts, { rateNow: 0, forecastEtaMin: null, outlook: look('none', null), stationRain: true }).status, 'raining');
+});
+
+test('evaluate: without the models, the single point forecast steps in', () => {
+  assert.equal(evaluate([], home, opts, { rateNow: 0, forecastEtaMin: 30, outlook: null }).status, 'approaching');
+  assert.equal(evaluate([], home, opts, { rateNow: 0, forecastEtaMin: 300, outlook: null }).status, 'clear');
+  assert.equal(evaluate([], home, opts, { rateNow: 1.5, forecastEtaMin: 0, outlook: null }).status, 'raining');
 });
 
 test('evaluate: a raining grid cell on top of home counts as raining at home', () => {

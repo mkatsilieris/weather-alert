@@ -26,6 +26,24 @@ export interface Threat {
   approaching: boolean;
 }
 
+/** What several weather models say together about the rain at home. */
+export interface Outlook {
+  level: 'likely' | 'possible' | 'none';
+  etaMin: number | null;
+  votes: number;
+  models: number;
+  peakMm: number;
+}
+
+/** An airport weather station near home. */
+export interface Station {
+  id: string;
+  name: string;
+  distanceKm: number;
+  observedAt: string;
+  raining: boolean;
+}
+
 export interface Evaluation {
   status: RainStatus;
   etaMin: number | null;
@@ -34,6 +52,8 @@ export interface Evaluation {
   fromName: string | null;
   rateNow: number;
   forecastEtaMin: number | null;
+  /** missing in evaluations stored by older versions */
+  outlook?: Outlook | null;
   rainCells: number;
   maxRate: number;
   threats: Threat[];
@@ -110,7 +130,7 @@ export interface UserStatus {
   eta_min: number | null;
   distance_km: number | null;
   from_deg: number | null;
-  detail: { evaluation: Evaluation; forecast: HomeForecast | null; forecast_error?: string };
+  detail: { evaluation: Evaluation; forecast: HomeForecast | null; forecast_error?: string; stations?: Station[] };
   evaluated_at: string;
 }
 
@@ -126,7 +146,9 @@ export interface Alert {
   from_deg: number | null;
   push_sent: number;
   email_sent: boolean;
-  suppressed: 'quiet' | 'cooldown' | 'disabled' | null;
+  suppressed: 'quiet' | 'cooldown' | 'disabled' | 'failed' | null;
+  /** did the rain come? null: not over yet, or no station nearby to tell */
+  outcome?: 'rained' | 'dry' | null;
   created_at: string;
 }
 

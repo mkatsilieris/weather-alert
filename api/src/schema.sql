@@ -90,6 +90,27 @@ CREATE TABLE IF NOT EXISTS user_status (
   evaluated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A spell of (expected) rain at somebody's home, see lib/episode.ts. It remembers what was sent, so
+-- one spell is announced once, and whether a weather station nearby really saw rain.
+CREATE TABLE IF NOT EXISTS rain_episodes (
+  id            SERIAL PRIMARY KEY,
+  user_id       INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  opened_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  dry_since     TIMESTAMPTZ,
+  last_alert_at TIMESTAMPTZ,
+  strong        BOOLEAN NOT NULL DEFAULT false,
+  -- the reason a message is being held back, already written to alerts once
+  held          TEXT,
+  -- a station close enough to judge reported at all / reported rain
+  observed      BOOLEAN NOT NULL DEFAULT false,
+  rained_at     TIMESTAMPTZ,
+  closed_at     TIMESTAMPTZ,
+  -- closed because the person moved their home: says nothing about the forecast
+  void          BOOLEAN NOT NULL DEFAULT false
+);
+CREATE UNIQUE INDEX IF NOT EXISTS rain_episodes_open_idx ON rain_episodes(user_id) WHERE closed_at IS NULL;
+CREATE INDEX IF NOT EXISTS rain_episodes_user_idx ON rain_episodes(user_id, opened_at DESC);
+
 -- Every notification that was (or would have been) sent.
 CREATE TABLE IF NOT EXISTS alerts (
   id          SERIAL PRIMARY KEY,
@@ -108,3 +129,4 @@ CREATE TABLE IF NOT EXISTS alerts (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS alerts_user_idx ON alerts(user_id, created_at DESC);
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS episode_id INT REFERENCES rain_episodes(id) ON DELETE SET NULL;

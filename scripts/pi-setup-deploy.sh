@@ -27,7 +27,7 @@ usermod -aG docker "$DEPLOY_USER"
 cat > /usr/local/bin/weather-remote <<'REMOTE'
 #!/bin/sh
 # Forced SSH command for the Weather Alert deploy key.
-# Allowed: deploy (tar.gz of the repo on stdin) | status | logs [db|api|web|tunnel] | restart
+# Allowed: deploy (tar.gz of the repo on stdin) | status | logs [db|api|web|tunnel] | restart | backup
 set -eu
 set -f
 APP_DIR="$HOME/weather-alert"
@@ -62,8 +62,12 @@ case "${1:-}" in
   restart)
     cd "$APP_DIR" && $COMPOSE restart
     ;;
+  backup)
+    # the whole database as SQL on stdout:  ssh weather-pi backup > backup.sql
+    cd "$APP_DIR" && $COMPOSE exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"'
+    ;;
   *)
-    echo "Επιτρέπονται μόνο: deploy | status | logs [db|api|web|tunnel] | restart" >&2
+    echo "Επιτρέπονται μόνο: deploy | status | logs [db|api|web|tunnel] | restart | backup" >&2
     exit 1
     ;;
 esac

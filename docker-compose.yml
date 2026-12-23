@@ -62,7 +62,12 @@ services:
       SCAN_DENSE_SPLIT: ${SCAN_DENSE_SPLIT:-3}
       SCAN_INTERVAL_MIN: ${SCAN_INTERVAL_MIN:-60}
       RAIN_MIN_RATE: ${RAIN_MIN_RATE:-0.2}
-      ALERT_COOLDOWN_MIN: ${ALERT_COOLDOWN_MIN:-30}
+      # the decision to warn: how often, which models, how many must agree, from how many mm in an hour
+      CHECK_INTERVAL_MIN: ${CHECK_INTERVAL_MIN:-15}
+      RAIN_MODELS: ${RAIN_MODELS:-}
+      RAIN_MIN_MODELS: ${RAIN_MIN_MODELS:-2}
+      RAIN_HOUR_MM: ${RAIN_HOUR_MM:-0.1}
+      STATIONS: ${STATIONS:-on}
       # web push (empty = generated once and kept in the database)
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
@@ -89,7 +94,8 @@ services:
   # Cloudflare Tunnel: publishes the web container as https://<hostname> without opening
   # router ports. Only started when COMPOSE_PROFILES=internet is set in .env.
   tunnel:
-    image: cloudflare/cloudflared:latest
+    # A fixed version: a deploy never pulls "latest" again. To update, change the number and deploy.
+    image: cloudflare/cloudflared:2026.12.2
     profiles: [internet]
     restart: unless-stopped
     logging: *logging

@@ -5,6 +5,7 @@ const SUPPRESSED: Record<NonNullable<Alert['suppressed']>, string> = {
   quiet: 'ώρες ησυχίας',
   cooldown: 'πολύ κοντά στην προηγούμενη',
   disabled: 'ειδοποιήσεις ανενεργές',
+  failed: 'αποτυχία αποστολής, θα ξαναδοκιμαστεί',
 };
 
 export function AlertItem({ alert }: { alert: Alert }) {
@@ -28,6 +29,8 @@ export function AlertItem({ alert }: { alert: Alert }) {
             {alert.push_sent === 0 && !alert.email_sent && <span className="chip">καμία συσκευή</span>}
           </>
         )}
+        {alert.outcome === 'rained' && <span className="chip">✓ επιβεβαιώθηκε από σταθμό</span>}
+        {alert.outcome === 'dry' && <span className="chip warn">δεν καταγράφηκε βροχή</span>}
       </div>
     </div>
   );

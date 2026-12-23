@@ -64,9 +64,24 @@ export const config = {
       peakRate: num(env.MOCK_PEAK_RATE, 5),
     },
   },
-  alerts: {
-    /** At most one notification per user in this many minutes, except when it starts raining. */
-    cooldownMin: num(env.ALERT_COOLDOWN_MIN, 30),
+  /** Whether rain is expected at a home: several models vote (lib/outlook.ts). */
+  outlook: {
+    /** How often every home is checked. The grid (the map) is scanned less often, it costs more calls. */
+    checkMin: Math.max(5, num(env.CHECK_INTERVAL_MIN, 15)),
+    models: (env.RAIN_MODELS || 'ecmwf_ifs025,icon_eu,ukmo_global_deterministic_10km,meteofrance_arpege_europe,gfs_seamless')
+      .split(',')
+      .map((m) => m.trim())
+      .filter(Boolean),
+    minModels: Math.max(1, Math.round(num(env.RAIN_MIN_MODELS, 2))),
+    hourMm: num(env.RAIN_HOUR_MM, 0.1),
+  },
+  /** Airport weather stations (METAR). */
+  stations: {
+    enabled: env.STATIONS !== 'off',
+    /** rain at a station this close counts as rain at home */
+    atHomeKm: 10,
+    /** stations this close confirm afterwards whether a warning came true */
+    confirmKm: 30,
   },
   /** Web Push keys. Leave empty: a pair is generated on first start and kept in the database. */
   vapid: {

@@ -27,6 +27,10 @@ interface AlertRow {
   created_at: string;
 }
 
+/** Whether the rain an alert announced came: only a finished episode with a station nearby can tell. */
+const OUTCOME = `CASE WHEN e.id IS NULL OR e.void THEN NULL WHEN e.rained_at IS NOT NULL THEN 'rained'
+  WHEN e.closed_at IS NOT NULL AND e.observed THEN 'dry' END`;
+
 async function buildStatus(userId: number) {
   const scan = await latestScan();
   let status = (await pool.query<StatusRow>('SELECT * FROM user_status WHERE user_id = $1', [userId])).rows[0] ?? null;
@@ -96,8 +100,20 @@ statusRouter.post('/scan', async (req, res) => {
 
 statusRouter.get('/alerts', async (req, res) => {
   const limit = z.coerce.number().int().min(1).max(200).default(50).parse(req.query.limit);
-  const { rows } = await pool.query<AlertRow>('SELECT * FROM alerts WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2', [req.user.id, limit]);
-  res.json({ alerts: rows });
+  const { rows } = await pool.query<AlertRow & { outcome: 'rained' | 'dry' | null }>(
+    `SELECT a.*, ${OUTCOME} AS outcome FROM alerts a LEFT JOIN rain_episodes e ON e.id = a.episode_id
+      WHERE a.user_id = $1 ORDER BY a.created_at DESC LIMIT $2`,
+    [req.user.id, limit],
+  );
+  // How often a warning came true in the last 90 days, as far as a station nearby can tell.
+  const { rows: score } = await pool.query<{ rained: number; dry: number }>(
+    `SELECT count(*) FILTER (WHERE rained_at IS NOT NULL)::int AS rained,
+            count(*) FILTER (WHERE rained_at IS NULL AND observed)::int AS dry
+       FROM rain_episodes
+      WHERE user_id = $1 AND last_alert_at IS NOT NULL AND closed_at IS NOT NULL AND NOT void AND opened_at > now() - interval '90 days'`,
+    [req.user.id],
+  );
+  res.json({ alerts: rows, score: score[0] });
 });
 
 statusRouter.get('/scans', async (req, res) => {

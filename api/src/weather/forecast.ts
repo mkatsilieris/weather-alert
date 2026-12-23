@@ -1,11 +1,13 @@
 import type { LatLon } from '../lib/geo.js';
+import { mmPerHour } from '../lib/units.js';
+import { cached } from './cache.js';
 import { fetchJson } from './http.js';
 
 /**
  * The point forecast for a person's home (always Open-Meteo, whatever the grid provider): what
  * falls there right now, the next 6 hours in 15-minute steps and the next 12 hours by the hour.
- * It is the second opinion next to the cell tracking: the model may expect rain to form over
- * home without any cell being on its way, and the dashboard shows it as a chart.
+ * The dashboard shows it as a chart. Whether to warn is decided from several models (models.ts);
+ * this one steps in when they are not available.
  */
 export interface HomeForecast {
   fetchedAt: string;
@@ -27,6 +29,8 @@ export interface HomeForecast {
 interface Response {
   current: {
     time: number;
+    /** seconds the precipitation is summed over (900 = 15 minutes) */
+    interval: number;
     precipitation: number | null;
     temperature_2m: number | null;
     weather_code: number | null;
@@ -44,7 +48,10 @@ interface Response {
 
 const iso = (unix: number) => new Date(unix * 1000).toISOString();
 
-export async function fetchHomeForecast(p: LatLon): Promise<HomeForecast> {
+export const fetchHomeForecast = (p: LatLon): Promise<HomeForecast> =>
+  cached(`forecast:${p.lat.toFixed(3)},${p.lon.toFixed(3)}`, 5 * 60_000, () => load(p));
+
+async function load(p: LatLon): Promise<HomeForecast> {
   const url = new URL('https://api.open-meteo.com/v1/forecast');
   url.searchParams.set('latitude', String(p.lat));
   url.searchParams.set('longitude', String(p.lon));
@@ -62,7 +69,7 @@ export async function fetchHomeForecast(p: LatLon): Promise<HomeForecast> {
     fetchedAt: new Date().toISOString(),
     current: {
       time: iso(d.current.time),
-      precipitation: Math.max(0, d.current.precipitation ?? 0),
+      precipitation: mmPerHour(d.current.precipitation, d.current.interval),
       temperature: d.current.temperature_2m,
       weatherCode: d.current.weather_code,
       windKmh: d.current.wind_speed_10m,
