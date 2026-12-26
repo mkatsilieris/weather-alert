@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { compassName } from '../geo';
-import type { LatLon, Scan, Threat } from '../types';
+import { relative } from '../format';
+import type { GaugePoint, LatLon, Scan, Station, Threat } from '../types';
 
 interface Props {
   scan: Scan;
@@ -11,6 +12,9 @@ interface Props {
   alertRadiusKm: number;
   threats: Threat[];
   minRate: number;
+  /** airports and OpenHI; the entry that stands for the gauges is left out */
+  stations: Station[];
+  gauges: GaugePoint[];
 }
 
 const COLORS = { light: '#93c5fd', moderate: '#3b82f6', heavy: '#1e3a8a' };
@@ -47,6 +51,7 @@ const readDetail = () => {
 
 export function RainMap(props: Props) {
   const [detail, setDetail] = useState(readDetail);
+  const [near, setNear] = useState(false);
   const toggle = () => {
     const next = !detail;
     setDetail(next);
@@ -58,12 +63,17 @@ export function RainMap(props: Props) {
   };
   return (
     <div className="stack">
-      <RainMapCanvas {...props} detail={detail} />
+      <RainMapCanvas {...props} detail={detail} near={near} />
       <div className="row between wrap">
         <RainLegend />
-        <button type="button" className="btn btn-small" onClick={toggle}>
-          {detail ? 'Λιγότερα' : 'Λεπτομέρειες'}
-        </button>
+        <div className="row map-buttons">
+          <button type="button" className="btn btn-small" onClick={() => setNear(!near)}>
+            {near ? 'Όλη η περιοχή' : 'Κοντά μου'}
+          </button>
+          <button type="button" className="btn btn-small" onClick={toggle}>
+            {detail ? 'Λιγότερα' : 'Λεπτομέρειες'}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -75,10 +85,23 @@ export function RainMap(props: Props) {
  */
 const BASEMAP = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-function RainMapCanvas({ scan, home, homeName, alertRadiusKm, threats, minRate, detail }: Props & { detail: boolean }) {
+/** Zoomed out further than this, the gauges of the neighbourhood would all sit under the home marker. */
+const GAUGE_ZOOM = 11;
+const NEAR_KM = 6;
+const WET = '#0ea5e9';
+
+/** Text only: the names come from other services. */
+function textTip(text: string): HTMLElement {
+  const span = document.createElement('span');
+  span.textContent = text;
+  return span;
+}
+
+function RainMapCanvas({ scan, home, homeName, alertRadiusKm, threats, minRate, stations, gauges, detail, near }: Props & { detail: boolean; near: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const overlay = useRef<L.LayerGroup | null>(null);
+  const [close, setClose] = useState(false);
 
   // The map itself is created once; the overlays are redrawn whenever the data changes.
   useEffect(() => {
@@ -88,7 +111,7 @@ function RainMapCanvas({ scan, home, homeName, alertRadiusKm, threats, minRate, 
       maxZoom: 17,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m);
-    m.fitBounds(L.latLng(scan.center.lat, scan.center.lon).toBounds(scan.radius_km * 2 * 1000), { padding: [4, 4] });
+    m.on('zoomend', () => setClose(m.getZoom() >= GAUGE_ZOOM));
     map.current = m;
     overlay.current = L.layerGroup().addTo(m);
     return () => {
@@ -98,6 +121,14 @@ function RainMapCanvas({ scan, home, homeName, alertRadiusKm, threats, minRate, 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The whole scan area, or the neighbourhood. Fresh data must not move a map the person has dragged.
+  useEffect(() => {
+    const area = near
+      ? L.latLng(home.lat, home.lon).toBounds(NEAR_KM * 2 * 1000)
+      : L.latLng(scan.center.lat, scan.center.lon).toBounds(scan.radius_km * 2 * 1000);
+    map.current?.fitBounds(area, { padding: [4, 4], animate: false });
+  }, [near, home.lat, home.lon, scan.center.lat, scan.center.lon, scan.radius_km]);
 
   useEffect(() => {
     const g = overlay.current;
@@ -171,6 +202,19 @@ function RainMapCanvas({ scan, home, homeName, alertRadiusKm, threats, minRate, 
       L.polyline(path, { color: '#0f172a', weight: 2, interactive: false, lineCap: 'round', lineJoin: 'round' }).addTo(g);
     }
 
+    // what is measured on the ground, above the squares of the models
+    const dot = (p: LatLon, radius: number, wet: boolean, tip: string) =>
+      L.circleMarker([p.lat, p.lon], { radius, color: wet ? '#ffffff' : '#475569', weight: 2, fillColor: wet ? WET : '#ffffff', fillOpacity: 1 })
+        .bindTooltip(textTip(tip))
+        .addTo(g);
+    for (const s of stations) {
+      if (s.gauges) continue;
+      dot(s, 6, s.raining, `Σταθμός ${s.name}: ${s.raining ? 'βροχή' : 'χωρίς βροχή'}, ${relative(s.observedAt)}`);
+    }
+    if (close) {
+      for (const p of gauges) dot(p, 5, p.wet, `Βροχόμετρο: ${p.hourMm.toFixed(1).replace('.', ',')} mm την τελευταία ώρα, ${relative(p.observedAt)}`);
+    }
+
     // home
     L.circle([home.lat, home.lon], {
       radius: alertRadiusKm * 1000,
@@ -184,7 +228,7 @@ function RainMapCanvas({ scan, home, homeName, alertRadiusKm, threats, minRate, 
     L.circleMarker([home.lat, home.lon], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#0369a1', fillOpacity: 1 })
       .bindTooltip(homeName, { permanent: true, direction: 'top', offset: [0, -8], className: 'home-label' })
       .addTo(g);
-  }, [scan, home, homeName, alertRadiusKm, threats, minRate, detail]);
+  }, [scan, home, homeName, alertRadiusKm, threats, minRate, stations, gauges, close, detail]);
 
   return <div ref={el} className="rain-map" role="img" aria-label="Χάρτης βροχής γύρω από την περιοχή σάρωσης" />;
 }
@@ -205,6 +249,12 @@ function RainLegend() {
         <i className="legend-approaching" /> έρχεται προς εσάς
       </span>
       <span>→ πορεία</span>
+      <span>
+        <i className="legend-station wet" /> σταθμός με βροχή
+      </span>
+      <span>
+        <i className="legend-station" /> χωρίς
+      </span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { pool } from '../db.js';
 import type { LatLon } from '../lib/geo.js';
-import { summarizeGauges, type Gauge } from '../lib/gauges.js';
+import { isWet, summarizeGauges, usableGauges, type Gauge } from '../lib/gauges.js';
 import { log } from '../log.js';
 import { cached } from './cache.js';
 import { fetchJson, HttpError } from './http.js';
@@ -9,7 +9,8 @@ import type { NearStation } from './stations.js';
 
 /**
  * The private weather stations of Netatmo with a rain gauge (dev.netatmo.com, free, needs an app
- * of your own). Only the total of a neighbourhood leaves this file, never one person's station.
+ * of your own). Only the total of a neighbourhood is stored; the single gauges are shown on the map
+ * of the person who lives there and forgotten.
  */
 interface PublicStation {
   place: { location: [number, number] };
@@ -25,8 +26,7 @@ export const netatmoEnabled = (): boolean =>
 /** What the gauges around a home say, as one station; null when it is off or too few can tell. */
 export async function fetchGauges(home: LatLon): Promise<NearStation | null> {
   if (!netatmoEnabled()) return null;
-  const gauges = await cached(`netatmo:${home.lat.toFixed(3)},${home.lon.toFixed(3)}`, 5 * 60_000, () => load(home));
-  const s = summarizeGauges(gauges, home, radiusKm, Date.now());
+  const s = summarizeGauges(await around(home), home, radiusKm, Date.now());
   if (!s) return null;
   return {
     id: 'netatmo',
@@ -39,6 +39,26 @@ export async function fetchGauges(home: LatLon): Promise<NearStation | null> {
     gauges: { wet: s.wet, total: s.total, radiusKm },
   };
 }
+
+export interface GaugePoint extends LatLon {
+  hourMm: number;
+  wet: boolean;
+  observedAt: string;
+}
+
+/** The gauges that vote, one by one, for the map. */
+export async function fetchGaugePoints(home: LatLon): Promise<GaugePoint[]> {
+  if (!netatmoEnabled()) return [];
+  return usableGauges(await around(home), home, radiusKm, Date.now()).map((g) => ({
+    lat: g.lat,
+    lon: g.lon,
+    hourMm: Math.round(g.hour * 10) / 10,
+    wet: isWet(g),
+    observedAt: new Date(g.observedAt).toISOString(),
+  }));
+}
+
+const around = (home: LatLon) => cached(`netatmo:${home.lat.toFixed(3)},${home.lon.toFixed(3)}`, 5 * 60_000, () => load(home));
 
 async function load(home: LatLon): Promise<Gauge[]> {
   const dLat = radiusKm / 110.6;

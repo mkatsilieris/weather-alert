@@ -35,17 +35,24 @@ const WET_HOUR_MM = 0.15;
 const MIN_WET = 2;
 const MIN_WET_SHARE = 1 / 3;
 
-/** What the gauges within `km` of a place agree on; null when too few of them can tell. */
-export function summarizeGauges(all: Gauge[], home: LatLon, km: number, now: number): GaugeSummary | null {
+/** The gauges within `km` of a place that can be trusted: recent, and not far above their neighbours. */
+export function usableGauges(all: Gauge[], home: LatLon, km: number, now: number): (Gauge & { km: number })[] {
   const near = all
     .map((g) => ({ ...g, km: haversineKm(home, g) }))
     .filter((g) => g.km <= km && now - g.observedAt <= FRESH_MS);
   // Far more rain in a day than the neighbours: a broken gauge, not a local storm.
   const limit = 3 * median(near.map((g) => g.day)) + 10;
-  const good = near.filter((g) => g.day <= limit);
+  return near.filter((g) => g.day <= limit);
+}
+
+export const isWet = (g: Gauge): boolean => g.hour >= WET_HOUR_MM;
+
+/** What the gauges within `km` of a place agree on; null when too few of them can tell. */
+export function summarizeGauges(all: Gauge[], home: LatLon, km: number, now: number): GaugeSummary | null {
+  const good = usableGauges(all, home, km, now);
   if (good.length < MIN_GAUGES) return null;
 
-  const wet = good.filter((g) => g.hour >= WET_HOUR_MM);
+  const wet = good.filter(isWet);
   const wetNow = wet.filter((g) => g.live > 0).length;
   return {
     wet: wet.length,

@@ -39,10 +39,19 @@ export interface Outlook {
 export interface Station {
   id: string;
   name: string;
+  lat: number;
+  lon: number;
   distanceKm: number;
   observedAt: string;
   raining: boolean;
   gauges?: { wet: number; total: number; radiusKm: number };
+}
+
+/** One private rain gauge, for the map. */
+export interface GaugePoint extends LatLon {
+  hourMm: number;
+  wet: boolean;
+  observedAt: string;
 }
 
 export interface Evaluation {

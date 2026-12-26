@@ -4,7 +4,7 @@ import { api, errorMessage } from '../api';
 import { compassName } from '../geo';
 import { km, minutes, mmh, relative, weatherText } from '../format';
 import { pushState, type PushState } from '../push';
-import type { StatusResponse } from '../types';
+import type { GaugePoint, Station, StatusResponse } from '../types';
 import { AlertItem } from '../components/AlertItem';
 import { ForecastChart } from '../components/ForecastChart';
 import { RainMap } from '../components/RainMap';
@@ -12,9 +12,11 @@ import { StatusCard } from '../components/StatusCard';
 import { Empty, ErrorBox, InfoBox, Spinner, WarnBox } from '../components/ui';
 
 const REFRESH_MS = 5 * 60_000;
+const NO_STATIONS: Station[] = [];
 
 export default function Dashboard() {
   const [data, setData] = useState<StatusResponse | null>(null);
+  const [gauges, setGauges] = useState<GaugePoint[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [push, setPush] = useState<PushState | null>(null);
@@ -26,6 +28,10 @@ export default function Dashboard() {
     } catch (err) {
       setError(errorMessage(err));
     }
+    // only dots on the map: without them everything else still works
+    await api<{ gauges: GaugePoint[] }>('/gauges')
+      .then((r) => setGauges(r.gauges))
+      .catch(() => setGauges([]));
   }, []);
 
   useEffect(() => {
@@ -99,6 +105,8 @@ export default function Dashboard() {
             homeName={settings.home_name}
             alertRadiusKm={settings.alert_radius_km}
             threats={ev.threats}
+            stations={status.detail.stations ?? NO_STATIONS}
+            gauges={gauges}
             minRate={scan_config.min_rate}
           />
         </section>

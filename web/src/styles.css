@@ -1083,6 +1083,19 @@ input[type='radio'] {
 .legend-heavy {
   background: #1e3a8a;
 }
+.map-buttons {
+  gap: 8px;
+}
+.legend-station {
+  background: #fff;
+  border: 2px solid #475569;
+  border-radius: 50% !important;
+}
+.legend-station.wet {
+  background: #0ea5e9;
+  border-color: #fff;
+  box-shadow: 0 0 0 1px #0ea5e9;
+}
 .legend-approaching {
   background: transparent;
   border: 2px solid #f59e0b;

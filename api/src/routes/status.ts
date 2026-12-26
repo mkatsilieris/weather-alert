@@ -5,6 +5,7 @@ import { requireAuth } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { config, gridConfig } from '../config.js';
 import { loadSettings } from '../settings.js';
+import { fetchGaugePoints } from '../weather/netatmo.js';
 import { evaluateUser, latestScan, nextScanAt, runScan, scanInProgress, type ScanRow, type StatusRow } from '../scanner.js';
 
 /** What the dashboard shows: the latest scan, the person's evaluation of it, their alerts. */
@@ -79,6 +80,17 @@ const publicScan = (s: ScanRow) => ({
 
 statusRouter.get('/status', async (req, res) => {
   res.json(await buildStatus(req.user.id));
+});
+
+/** The rain gauges around home, for the map. Apart from /status, so that a slow Netatmo never delays the dashboard. */
+statusRouter.get('/gauges', async (req, res) => {
+  const s = await loadSettings(req.user.id);
+  try {
+    res.json({ gauges: await fetchGaugePoints({ lat: s.home_lat, lon: s.home_lon }) });
+  } catch (err) {
+    req.log.warn({ user: req.user.id, reason: (err as Error).message }, 'rain gauges unavailable');
+    throw new HttpError(502, 'Τα βροχόμετρα της γειτονιάς δεν απαντούν');
+  }
 });
 
 /** "Scan now": allowed when the last scan is older than the manual cooldown. */
