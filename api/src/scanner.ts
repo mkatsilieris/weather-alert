@@ -6,6 +6,7 @@ import { evaluate, type Evaluation, type RainCell, type RainStatus } from './lib
 import { createProvider, type ObservationProvider } from './weather/provider.js';
 import { fetchHomeForecast, forecastEtaMin, type HomeForecast } from './weather/forecast.js';
 import { fetchModels } from './weather/models.js';
+import { fetchGauges } from './weather/netatmo.js';
 import { fetchStations, stationsNear, type NearStation } from './weather/stations.js';
 import { outlook, type Outlook } from './lib/outlook.js';
 import { updateEpisode } from './alerts.js';
@@ -188,16 +189,18 @@ export async function evaluateUser(userId: number, scan: ScanRow | null, opts: E
   const s = await loadSettings(userId);
   const home = { lat: s.home_lat, lon: s.home_lon };
 
-  const [point, models, reports] = await Promise.all([
+  const [point, models, reports, gauges] = await Promise.all([
     optional('home forecast', userId, fetchHomeForecast(home)),
     optional('weather models', userId, fetchModels(home)),
     optional('weather stations', userId, fetchStations()),
+    optional('rain gauges', userId, fetchGauges(home)),
   ]);
   const forecast = point.value;
   const look: Outlook | null = models.value
     ? outlook(models.value, Date.now(), { horizonMin: s.horizon_min, hourMm: config.outlook.hourMm, minModels: config.outlook.minModels })
     : null;
-  const stations = stationsNear(reports.value ?? [], home, config.stations.confirmKm);
+  // The gauges of the neighbourhood first: they are the closest to home.
+  const stations: NearStation[] = [...(gauges.value ? [gauges.value] : []), ...stationsNear(reports.value ?? [], home, config.stations.confirmKm)];
 
   // A grid from hours ago (the provider is down) says nothing about the rain now.
   const fresh = scan && Date.now() - new Date(scan.scanned_at).getTime() < 2.5 * config.scan.intervalMin * 60_000;

@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(
     message: string,
     readonly status: number,
@@ -14,23 +14,30 @@ const transient = (err: unknown) => (err instanceof HttpError ? err.status === 4
 const RETRY_DELAYS_MS = [2_000, 6_000];
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchOnce<T>(url: string, timeoutMs: number): Promise<T> {
+async function fetchOnce(url: string, timeoutMs: number, headers: Record<string, string>): Promise<Response> {
   const res = await fetch(url, {
-    headers: { 'User-Agent': config.scan.userAgent, Accept: 'application/json' },
+    headers: { 'User-Agent': config.scan.userAgent, ...headers },
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const text = (await res.text().catch(() => '')).slice(0, 200);
     throw new HttpError(`HTTP ${res.status} from ${new URL(url).host}: ${text}`, res.status);
   }
-  return (await res.json()) as T;
+  return res;
 }
 
-/** GET a JSON document; transient failures are tried again twice, a few seconds apart. */
-export async function fetchJson<T>(url: string, timeoutMs = 25_000): Promise<T> {
+/** GET a JSON document. */
+export const fetchJson = <T>(url: string, timeoutMs = 25_000, headers: Record<string, string> = {}): Promise<T> =>
+  get(url, timeoutMs, { Accept: 'application/json', ...headers }, async (res) => (await res.json()) as T);
+
+/** GET a text document. */
+export const fetchText = (url: string, timeoutMs = 25_000): Promise<string> => get(url, timeoutMs, {}, (res) => res.text());
+
+/** Transient failures, also while the body is read, are tried again twice, a few seconds apart. */
+async function get<T>(url: string, timeoutMs: number, headers: Record<string, string>, read: (res: Response) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await fetchOnce<T>(url, timeoutMs);
+      return await read(await fetchOnce(url, timeoutMs, headers));
     } catch (err) {
       if (attempt >= RETRY_DELAYS_MS.length || !transient(err)) throw err;
       await sleep(RETRY_DELAYS_MS[attempt]);

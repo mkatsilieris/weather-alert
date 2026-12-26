@@ -6,7 +6,7 @@ export interface MessageContext {
   timeZone: string;
   horizonMin: number;
   /** weather stations around home, nearest first */
-  stations: { name: string; distanceKm: number; raining: boolean }[];
+  stations: { name: string; distanceKm: number; raining: boolean; gauges?: { wet: number; total: number; radiusKm: number } }[];
   /** a station nearby saw rain during the episode */
   rained: boolean;
 }
@@ -21,7 +21,11 @@ export function composeAlert(kind: EpisodeAlert, ev: Evaluation, ctx: MessageCon
   }
 
   const wet = ctx.stations.find((s) => s.raining);
-  const seen = wet ? ` Ο σταθμός «${wet.name}» (${Math.round(wet.distanceKm)} km) καταγράφει ήδη βροχή.` : '';
+  const seen = wet?.gauges
+    ? ` Βροχή γράφουν ήδη ${wet.gauges.wet} από ${wet.gauges.total} βροχόμετρα ως ${wet.gauges.radiusKm} km.`
+    : wet
+      ? ` Ο σταθμός «${wet.name}» (${Math.round(wet.distanceKm)} km) καταγράφει ήδη βροχή.`
+      : '';
   const look = ev.outlook;
   const votes = look && look.votes > 0 ? ` Συμφωνούν ${look.votes} από ${look.models} μοντέλα.` : '';
 

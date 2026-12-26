@@ -2,7 +2,9 @@ import { config } from '../config.js';
 import { haversineKm, type LatLon } from '../lib/geo.js';
 import { metarHasRain, metarSeesWeather } from '../lib/metar.js';
 import { cached } from './cache.js';
+import { log } from '../log.js';
 import { fetchJson } from './http.js';
+import { fetchOpenHi } from './openhi.js';
 
 /**
  * The weather stations of the airports in the area (METAR, aviationweather.gov: free, no key).
@@ -20,6 +22,8 @@ export interface StationReport extends LatLon {
 
 export interface NearStation extends StationReport {
   distanceKm: number;
+  /** set when this stands for the private gauges of a neighbourhood (weather/netatmo.ts) */
+  gauges?: { wet: number; total: number; radiusKm: number };
 }
 
 interface Metar {
@@ -36,13 +40,22 @@ const FRESH_MS = 75 * 60_000;
 
 const NAMES: Record<string, string> = { LGAV: 'Ελ. Βενιζέλος', LGEL: 'Ελευσίνα', LGTT: 'Τατόι', LGMG: 'Μέγαρα' };
 
-/** The newest report of every station in the scanned area that can see the weather. */
+/** The newest report of every station that can see the weather: airports in the scanned area, and OpenHI. */
 export function fetchStations(): Promise<StationReport[]> {
   if (!config.stations.enabled || config.scan.provider === 'mock') return Promise.resolve([]);
   return cached('stations', 5 * 60_000, load);
 }
 
+/** One source that fails does not hide the other. */
 async function load(): Promise<StationReport[]> {
+  const results = await Promise.allSettled([loadMetar(), fetchOpenHi()]);
+  const failed = results.filter((r) => r.status === 'rejected');
+  if (failed.length === results.length) throw failed[0].reason;
+  for (const f of failed) log.warn({ reason: (f.reason as Error).message }, 'some weather stations unavailable');
+  return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+}
+
+async function loadMetar(): Promise<StationReport[]> {
   const { center, radiusKm } = config.scan;
   const dLat = radiusKm / 110.6;
   const dLon = radiusKm / (111.3 * Math.cos((center.lat * Math.PI) / 180));

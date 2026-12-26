@@ -68,6 +68,10 @@ services:
       RAIN_MIN_MODELS: ${RAIN_MIN_MODELS:-2}
       RAIN_HOUR_MM: ${RAIN_HOUR_MM:-0.1}
       STATIONS: ${STATIONS:-on}
+      # private rain gauges (empty = not used)
+      NETATMO_CLIENT_ID: ${NETATMO_CLIENT_ID:-}
+      NETATMO_CLIENT_SECRET: ${NETATMO_CLIENT_SECRET:-}
+      NETATMO_REFRESH_TOKEN: ${NETATMO_REFRESH_TOKEN:-}
       # web push (empty = generated once and kept in the database)
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}

@@ -15,6 +15,12 @@ test('the warning says when, how sure, and what a station already sees', () => {
   assert.equal(m.body, 'Αναμένεται βροχή μετά τις 17:00. Συμφωνούν 3 από 5 μοντέλα. Ο σταθμός «Ελευσίνα» (19 km) καταγράφει ήδη βροχή.');
 });
 
+test('the gauges of the neighbourhood speak as one', () => {
+  const ev = evaluate([], home, opts, { rateNow: 0, forecastEtaMin: null, outlook: look, stationRain: true });
+  const gauges = { name: 'Βροχόμετρα γειτονιάς', distanceKm: 1.8, raining: true, gauges: { wet: 5, total: 12, radiusKm: 5 } };
+  assert.equal(composeAlert('warn', ev, { ...ctx, stations: [gauges] }).body, 'Βροχή στην περιοχή σας. Βροχή γράφουν ήδη 5 από 12 βροχόμετρα ως 5 km.');
+});
+
 test('raining, and the end', () => {
   const ev = evaluate([], home, opts, { rateNow: 0, forecastEtaMin: null, outlook: look, stationRain: true });
   assert.equal(composeAlert('warn', ev, ctx).title, 'Βρέχει τώρα: Σπίτι');

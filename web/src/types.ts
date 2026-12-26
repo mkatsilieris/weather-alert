@@ -35,13 +35,14 @@ export interface Outlook {
   peakMm: number;
 }
 
-/** An airport weather station near home. */
+/** A weather station near home, or the private rain gauges of the neighbourhood as one. */
 export interface Station {
   id: string;
   name: string;
   distanceKm: number;
   observedAt: string;
   raining: boolean;
+  gauges?: { wet: number; total: number; radiusKm: number };
 }
 
 export interface Evaluation {

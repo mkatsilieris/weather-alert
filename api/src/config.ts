@@ -75,13 +75,21 @@ export const config = {
     minModels: Math.max(1, Math.round(num(env.RAIN_MIN_MODELS, 2))),
     hourMm: num(env.RAIN_HOUR_MM, 0.1),
   },
-  /** Airport weather stations (METAR). */
+  /** Weather stations: airports (METAR) and the rain gauges of OpenHI. */
   stations: {
     enabled: env.STATIONS !== 'off',
     /** rain at a station this close counts as rain at home */
     atHomeKm: 10,
     /** stations this close confirm afterwards whether a warning came true */
     confirmKm: 30,
+  },
+  /** Private rain gauges (Netatmo). Empty keys: not used. The first refresh token only, see weather/netatmo.ts. */
+  netatmo: {
+    clientId: env.NETATMO_CLIENT_ID ?? '',
+    clientSecret: env.NETATMO_CLIENT_SECRET ?? '',
+    refreshToken: env.NETATMO_REFRESH_TOKEN ?? '',
+    /** the neighbourhood whose gauges vote */
+    radiusKm: 5,
   },
   /** Web Push keys. Leave empty: a pair is generated on first start and kept in the database. */
   vapid: {

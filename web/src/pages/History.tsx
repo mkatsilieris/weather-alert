@@ -37,7 +37,7 @@ export default function History() {
         {score && score.rained + score.dry > 0 && (
           <p className="small">
             Επιβεβαιώθηκαν <strong>{score.rained} από {score.rained + score.dry}</strong> προειδοποιήσεις των τελευταίων 90 ημερών.{' '}
-            <span className="muted">Κρίνεται από τους σταθμούς των αεροδρομίων ως 30 km από εσάς, άρα είναι ένδειξη, όχι ακριβής μέτρηση.</span>
+            <span className="muted">Κρίνεται από τα βροχόμετρα της γειτονιάς και τους σταθμούς ως 30 km από εσάς, άρα είναι ένδειξη, όχι ακριβής μέτρηση.</span>
           </p>
         )}
         {alerts.length === 0 ? (

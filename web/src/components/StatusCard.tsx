@@ -55,7 +55,7 @@ export function StatusCard({ data, onScan, busy }: Props) {
         <span>📍 {settings.home_name}</span>
         {stations.slice(0, 2).map((s) => (
           <span key={s.id}>
-            {s.raining ? '🌧️' : '⛅'} Σταθμός {s.name} ({km(s.distanceKm)}): {s.raining ? 'βροχή' : 'χωρίς βροχή'}, {relative(s.observedAt)}
+            {s.raining ? '🌧️' : '⛅'} {s.gauges ? `Βροχόμετρα ως ${s.gauges.radiusKm} km: ${s.gauges.wet} από ${s.gauges.total} με βροχή την τελευταία ώρα` : `Σταθμός ${s.name} (${km(s.distanceKm)}): ${s.raining ? 'βροχή' : 'χωρίς βροχή'}`}, {relative(s.observedAt)}
           </span>
         ))}
         <span>Έλεγχος {relative(status.evaluated_at)}</span>
